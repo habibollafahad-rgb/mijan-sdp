@@ -84,6 +84,8 @@ export interface UserSettings {
   elevenLabsVoiceId: string;
   autoSpeak: boolean;
   speechLang: 'auto' | 'bn-BD' | 'en-US';
+  speechRate: number;
+  voicePitch: number;
 }
 
 export interface PersonaConfig {
@@ -142,6 +144,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   elevenLabsVoiceId: DEFAULT_ELEVENLABS_VOICE_ID,
   autoSpeak: true,
   speechLang: 'auto',
+  speechRate: 1.0,
+  voicePitch: 1.0,
 };
 
 export const DEFAULT_PROFILE: StudentProfile = {

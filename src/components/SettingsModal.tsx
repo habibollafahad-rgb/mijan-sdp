@@ -76,6 +76,10 @@ export function SettingsModal({
   const handleTestVoice = async () => {
     setTestingVoice(true);
     setVoiceLoadMsg('');
+    const sampleText = 'হ্যালো মিজান, আমি আপনার পার্সোনাল এআই অ্যাসিস্ট্যান্ট।';
+    const rate = Math.min(1.4, Math.max(0.7, draft.speechRate ?? 1.0));
+    const pitch = Math.min(1.3, Math.max(0.7, draft.voicePitch ?? 1.0));
+
     try {
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
@@ -87,19 +91,42 @@ export function SettingsModal({
         method: 'POST',
         headers,
         body: JSON.stringify({
-          text: 'হ্যালো মিজান, আমি আপনার পার্সোনাল এআই অ্যাসিস্ট্যান্ট।',
+          text: sampleText,
           voiceId: draft.elevenLabsVoiceId.trim() || DEFAULT_ELEVENLABS_VOICE_ID,
         }),
       });
+
+      if (res.status === 400 && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(sampleText);
+        utterance.lang = 'bn-BD';
+        utterance.rate = rate;
+        utterance.pitch = pitch;
+        window.speechSynthesis.speak(utterance);
+        setVoiceLoadMsg('Playing preview with browser voice.');
+        return;
+      }
+
       if (!res.ok) {
         const errJson = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(errJson.error || 'Voice test failed.');
       }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audio.onended = () => URL.revokeObjectURL(url);
-      await audio.play();
+
+      const arrayBuffer = await res.arrayBuffer();
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      const decoded = await ctx.decodeAudioData(arrayBuffer);
+      const source = ctx.createBufferSource();
+      source.buffer = decoded;
+      source.playbackRate.value = rate;
+      source.detune.value = Math.round((pitch - 1.0) * 1200);
+      source.connect(ctx.destination);
+      source.onended = () => {
+        void ctx.close();
+      };
+      source.start(0);
       setVoiceLoadMsg('Voice playback verified successfully.');
     } catch (err) {
       setVoiceLoadMsg(err instanceof Error ? err.message : 'Voice test failed.');
@@ -350,6 +377,87 @@ export function SettingsModal({
               <label htmlFor="auto-speak-toggle" className="text-xs text-slate-200 cursor-pointer">
                 Auto-speak AI replies
               </label>
+            </div>
+          </div>
+
+          {/* Voice Pitch & Speech Rate Sliders */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-800/80">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="speech-rate-slider" className="text-xs font-medium text-slate-200">
+                  Speech Rate
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono-tabular text-cyan-300">
+                    {(draft.speechRate ?? 1.0).toFixed(2)}x
+                  </span>
+                  {(draft.speechRate ?? 1.0) !== 1.0 && (
+                    <button
+                      type="button"
+                      onClick={() => setDraft((d) => ({ ...d, speechRate: 1.0 }))}
+                      className="text-[11px] text-slate-400 hover:text-slate-200"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
+              <input
+                id="speech-rate-slider"
+                type="range"
+                min={0.7}
+                max={1.4}
+                step={0.05}
+                value={draft.speechRate ?? 1.0}
+                onChange={(e) =>
+                  setDraft((d) => ({ ...d, speechRate: parseFloat(e.target.value) }))
+                }
+                className="w-full accent-cyan-400 cursor-pointer"
+              />
+              <div className="flex justify-between text-[11px] text-slate-500 font-mono-tabular">
+                <span>Slower (0.7x)</span>
+                <span>Normal</span>
+                <span>Faster (1.4x)</span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="voice-pitch-slider" className="text-xs font-medium text-slate-200">
+                  Voice Pitch
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono-tabular text-cyan-300">
+                    {(draft.voicePitch ?? 1.0).toFixed(2)}
+                  </span>
+                  {(draft.voicePitch ?? 1.0) !== 1.0 && (
+                    <button
+                      type="button"
+                      onClick={() => setDraft((d) => ({ ...d, voicePitch: 1.0 }))}
+                      className="text-[11px] text-slate-400 hover:text-slate-200"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
+              <input
+                id="voice-pitch-slider"
+                type="range"
+                min={0.7}
+                max={1.3}
+                step={0.05}
+                value={draft.voicePitch ?? 1.0}
+                onChange={(e) =>
+                  setDraft((d) => ({ ...d, voicePitch: parseFloat(e.target.value) }))
+                }
+                className="w-full accent-cyan-400 cursor-pointer"
+              />
+              <div className="flex justify-between text-[11px] text-slate-500 font-mono-tabular">
+                <span>Deeper (0.70)</span>
+                <span>Normal</span>
+                <span>Higher (1.30)</span>
+              </div>
             </div>
           </div>
 

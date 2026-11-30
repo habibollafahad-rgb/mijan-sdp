@@ -171,7 +171,8 @@ export function useVoiceEngine({
       const utterance = new SpeechSynthesisUtterance(clean);
       const hasBengali = /[\u0980-\u09FF]/.test(clean);
       utterance.lang = hasBengali ? 'bn-BD' : 'en-US';
-      utterance.rate = 1.0;
+      utterance.rate = Math.min(2, Math.max(0.5, settings.speechRate ?? 1.0));
+      utterance.pitch = Math.min(2, Math.max(0.5, settings.voicePitch ?? 1.0));
 
       setVoiceState('speaking');
       if (messageId) setSpeakingMessageId(messageId);
@@ -215,7 +216,7 @@ export function useVoiceEngine({
       window.speechSynthesis.speak(utterance);
       rafIdRef.current = requestAnimationFrame(animateFallbackWave);
     },
-    [stopMeterLoop]
+    [settings.speechRate, settings.voicePitch, stopMeterLoop]
   );
 
   const speakText = useCallback(
@@ -266,6 +267,8 @@ export function useVoiceEngine({
 
         const source = ctx.createBufferSource();
         source.buffer = audioBuffer;
+        source.playbackRate.value = Math.min(1.4, Math.max(0.7, settings.speechRate ?? 1.0));
+        source.detune.value = Math.round(((settings.voicePitch ?? 1.0) - 1.0) * 1200);
         source.connect(analyser);
         analyser.connect(ctx.destination);
 
@@ -298,6 +301,8 @@ export function useVoiceEngine({
       persona,
       settings.elevenLabsApiKey,
       settings.elevenLabsVoiceId,
+      settings.speechRate,
+      settings.voicePitch,
       speakWithBrowserFallback,
       startMeterLoop,
       stopMeterLoop,
