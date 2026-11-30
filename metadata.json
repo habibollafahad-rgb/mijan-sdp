@@ -1,0 +1,6 @@
+{
+  "name": "মিজান — Personal AI Assistant",
+  "description": "Futuristic personal AI assistant dashboard for মিজান featuring a holographic audio-reactive core, bilingual Bengali and English voice/text chat, persistent memory, persona modes, and interactive diagrams.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
